@@ -179,12 +179,10 @@ export default function App() {
       const authInstance = fa.getAuth(app);
       authInstRef.current = authInstance;
 
-      // Listen to Firebase Auth state — auto-restore admin session
-      fa.onAuthStateChanged(authInstance, (user: any) => {
-        if (user) {
-          setIsMasterAdmin(true);
-          sessionStorage.setItem('cb_master', '1');
-        }
+      // Firebase remembering an email sign-in must never unlock the master area.
+      // Master access is granted only after this session explicitly completes the PIN/email flow.
+      fa.onAuthStateChanged(authInstance, () => {
+        // Auth state is used by the sign-in form only; do not restore master access here.
       });
 
       // Listen to business registry
@@ -220,11 +218,9 @@ export default function App() {
     if (bizLoading) return;
     const s   = sessionStorage.getItem('cb_s');
     const bId = sessionStorage.getItem('cb_biz');
-    const master = sessionStorage.getItem('cb_master');
-    if (master === '1') {
-      setIsMasterAdmin(true);
-      return;
-    }
+    // Never restore the master-admin screen on launch. It must be entered deliberately
+    // through the hidden admin sign-in, even when Firebase has a remembered account.
+    sessionStorage.removeItem('cb_master');
     if ((s === 'master' || s === 'view') && bId) {
       const biz = businesses.find(b => b.id === bId);
       if (biz) {

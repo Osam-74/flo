@@ -123,7 +123,10 @@ export function Dashboard({
       }
     }
     const remaining = Math.max(0, totalBags);
-    return { totalBags: remaining, reorder: remaining < 10, hasFeedData };
+    // Keep the displayed stock non-negative, but retain any deficit so an
+    // incorrect usage entry cannot silently look like an unexplained zero.
+    const deficit = Math.max(0, -totalBags);
+    return { totalBags: remaining, deficit, reorder: remaining < 10, hasFeedData };
   })();
 
   const [feedVisible, setFeedVisible] = useState(true);
@@ -413,7 +416,7 @@ export function Dashboard({
           {feedInventory.reorder ? (
             <div style={{ background: 'rgba(180,83,9,0.10)', border: '1.5px solid #B45309', borderRadius: 12, padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 8, animation: 'reorder-blink 1.2s ease-in-out infinite' }}>
               <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#B45309', letterSpacing: '0.07em', textTransform: 'uppercase' }}>LOW FEED STOCK</span>
-              <span style={{ fontSize: '0.65rem', color: '#92400E', marginLeft: 'auto' }}>{feedInventory.totalBags} bag{feedInventory.totalBags !== 1 ? 's' : ''} left</span>
+              <span style={{ fontSize: '0.65rem', color: '#92400E', marginLeft: 'auto' }}>{feedInventory.deficit > 0 ? `${feedInventory.deficit} bag${feedInventory.deficit !== 1 ? 's' : ''} over-used in logs` : `${feedInventory.totalBags} bag${feedInventory.totalBags !== 1 ? 's' : ''} left`}</span>
             </div>
           ) : (
             <div style={{ background: 'rgba(180,83,9,0.07)', border: '1px solid rgba(180,83,9,0.18)', borderRadius: 12, padding: '9px 14px', display: 'flex', alignItems: 'center', gap: 8 }}>
