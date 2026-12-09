@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import type { Transaction, Person } from '../types';
+import type { Transaction, Person, OperationalLesson } from '../types';
 import { fmtAmt, pStats, fmtDate, saleReceiver } from '../utils';
 import { TxItem } from './TxItem';
 import { TxDetailModal } from './TxDetailModal';
@@ -17,6 +17,8 @@ interface Props {
   balanceHidden: boolean;
   onToggleHidden: () => void;
   onQuickAdd?: (type: 'egg-collection' | 'feed-usage') => void;
+  lessons?: OperationalLesson[];
+  onOpenOperations?: () => void;
 }
 
 function haptic() {
@@ -50,7 +52,7 @@ export function Dashboard({
   viewerId,
   onPersonFilter, onEdit, onDelete,
   balanceHidden, onToggleHidden,
-  onQuickAdd,
+  onQuickAdd, lessons = [], onOpenOperations,
 }: Props) {
   const hidden = balanceHidden;
   const [detailTx,  setDetailTx]  = useState<Transaction | null>(null);
@@ -128,6 +130,9 @@ export function Dashboard({
     const deficit = Math.max(0, -totalBags);
     return { totalBags: remaining, deficit, reorder: remaining < 10, hasFeedData };
   })();
+
+  const openLessons = lessons.filter(l => l.status !== 'Closed' && l.status !== 'Implemented');
+  const overdueLessons = openLessons.filter(l => l.targetDate && l.targetDate < new Date().toISOString().slice(0, 10));
 
   const [feedVisible, setFeedVisible] = useState(true);
 
@@ -387,6 +392,13 @@ export function Dashboard({
           {onQuickAdd && (
             <span style={{ background: 'linear-gradient(135deg, #B45309, #D97706)', color: '#fff', fontSize: '0.62rem', fontWeight: 800, padding: '5px 11px', borderRadius: 8, whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>Log Now →</span>
           )}
+        </div>
+      )}
+
+      {/* ── Operational lesson follow-up ── */}
+      {!isViewer && openLessons.length > 0 && (
+        <div onClick={onOpenOperations} style={{ marginBottom: 14, background: overdueLessons.length ? 'rgba(195,83,32,0.10)' : 'rgba(26,47,168,0.08)', border: `1.5px solid ${overdueLessons.length ? '#C35320' : '#1A2FA8'}`, borderRadius: 12, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 8, cursor: onOpenOperations ? 'pointer' : 'default' }}>
+          <span style={{ fontSize: '1rem' }}>📋</span><div style={{ flex: 1 }}><span style={{ fontSize: '0.72rem', fontWeight: 800, color: overdueLessons.length ? '#9A3412' : '#14246D', display: 'block' }}>Operational lessons follow-up</span><span style={{ fontSize: '0.62rem', color: overdueLessons.length ? '#B45309' : '#465A91' }}>{openLessons.length} open item{openLessons.length !== 1 ? 's' : ''}{overdueLessons.length ? ` · ${overdueLessons.length} overdue` : ''}</span></div>{onOpenOperations && <span style={{ fontSize: '0.62rem', fontWeight: 800, color: overdueLessons.length ? '#9A3412' : '#1A2FA8' }}>View →</span>}
         </div>
       )}
 

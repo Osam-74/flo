@@ -935,6 +935,8 @@ export default function App() {
               balanceHidden={balanceHidden}
               onToggleHidden={() => setBalanceHidden(h => !h)}
               onQuickAdd={(type) => { if (!guardWrite()) return; setAddInitType(type); setIsAddOpen(true); }}
+              lessons={lessons}
+              onOpenOperations={() => setActiveTab('operations')}
             />
           )}
           {activeTab === 'ledger' && (
