@@ -15,8 +15,9 @@ import { ReportTab }      from './components/ReportTab';
 import { SettingsTab }    from './components/SettingsTab';
 import { DeleteModal, EditModal, PaymentModal, PickupModal, ClearModal, ToastContainer, showToast } from './components/Modals';
 import { FeedUsageModal } from './components/FeedUsageModal';
+import { OperationalLessonsTab } from './components/OperationalLessonsTab';
 
-import type { Transaction, Person, Tab, AppMode, TxType, ViewUser } from './types';
+import type { Transaction, Person, Tab, AppMode, TxType, ViewUser, OperationalLesson } from './types';
 import { sha256, sanitizeTxs, stripUndefined } from './utils';
 
 /* ── Firebase config ───────────────────────────────── */
@@ -56,6 +57,7 @@ export default function App() {
   const [people,   setPeople]   = useState<Person[]>([]);
   const [txs,      setTxs]      = useState<Transaction[]>([]);
   const [currency, setCurrency] = useState('GHS');
+  const [lessons, setLessons] = useState<OperationalLesson[]>([]);
 
   /* ── UI state ──────────────────────────────────── */
   const [activeTab,   setActiveTab]   = useState<Tab>('dashboard');
@@ -239,7 +241,8 @@ export default function App() {
     const rawTxs = r.txs ?? [];
     const t = sanitizeTxs(rawTxs);
     const c = r.currency ?? 'GHS';
-    setPeople(withBiz); setTxs(t); setCurrency(c);
+    const remoteLessons = Array.isArray(r.operationalLessons) ? r.operationalLessons : [];
+    setPeople(withBiz); setTxs(t); setCurrency(c); setLessons(remoteLessons);
     setDbStatus('✅ Live sync active. Last update: ' + new Date().toLocaleTimeString());
 
     // Trigger feed usage prompt — once per biz+day per session
@@ -272,7 +275,7 @@ export default function App() {
     const ref = fsRef.current.doc(dbRef.current, col, doc);
     bizUnsubRef.current = fsRef.current.onSnapshot(ref, (snap: any) => {
       if (!snap.exists()) {
-        setPeople([BIZ_ACCOUNT]); setTxs([]); setCurrency('GHS');
+        setPeople([BIZ_ACCOUNT]); setTxs([]); setCurrency('GHS'); setLessons([]);
         setDbStatus('⚠️ No cloud data yet — add your first transaction!');
       } else {
         applyRemote(snap.data(), biz.id);
@@ -300,7 +303,8 @@ export default function App() {
         });
         await fsRef.current.setDoc(
           fsRef.current.doc(dbRef.current, col, doc),
-          payload
+          payload,
+          { merge: true }
         );
         setDbStatus('✅ Last sync: ' + new Date().toLocaleTimeString());
       } catch (e: any) {
@@ -308,6 +312,26 @@ export default function App() {
       }
     }, 800);
   }, [selectedBiz]);
+
+  /* ── Operational lessons sync ───────────────────── */
+  const saveOperationalLesson = useCallback(async (lesson: OperationalLesson) => {
+    if (!guardWrite() || !dbRef.current || !fsRef.current || !selectedBiz) return;
+    const next = [...lessons.filter(item => item.id !== lesson.id), lesson];
+    setLessons(next);
+    try {
+      const [col, doc] = selectedBiz.fsDoc.split('/');
+      await fsRef.current.setDoc(fsRef.current.doc(dbRef.current, col, doc), {
+        operationalLessons: next,
+        operationalLessonsUpdatedAt: Date.now(),
+      }, { merge: true });
+      setDbStatus('✅ Operational lessons synced: ' + new Date().toLocaleTimeString());
+      showToast('Operational lesson saved', 'success');
+    } catch (e: any) {
+      setDbStatus('❌ Lesson sync failed: ' + e.message);
+      showToast('Could not sync lesson', 'error');
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lessons, selectedBiz, isReadOnly]);
 
   /* ── Unlock a business ───────────────────────────── */
   const unlockBiz = useCallback((biz: BizRecord, mode: 'master' | 'view', vId?: string, vName?: string) => {
@@ -333,7 +357,7 @@ export default function App() {
     setIsMasterAdmin(false);
     setViewerId(null); setViewerName(null);
     setSelectedBiz(null);
-    setPeople([]); setTxs([]); setCurrency('GHS');
+    setPeople([]); setTxs([]); setCurrency('GHS'); setLessons([]);
     if (bizUnsubRef.current) bizUnsubRef.current();
   }, []);
 
@@ -652,7 +676,7 @@ export default function App() {
     showToast('Pushing…', 'info');
     try {
       const [col, doc] = selectedBiz.fsDoc.split('/');
-      await fsRef.current.setDoc(fsRef.current.doc(dbRef.current, col, doc), stripUndefined({ txs, people, currency, ts: Date.now() }));
+      await fsRef.current.setDoc(fsRef.current.doc(dbRef.current, col, doc), stripUndefined({ txs, people, currency, ts: Date.now() }), { merge: true });
       
       showToast('Pushed to cloud', 'success');
       setDbStatus('✅ Pushed: ' + new Date().toLocaleTimeString());
@@ -924,6 +948,13 @@ export default function App() {
               viewerId={viewerId ?? undefined}
               onEdit={tx => { if (!guardWrite()) return; setEditModal({ open: true, tx }); }}
               onDelete={(id, desc) => { if (!guardWrite()) return; setDeleteModal({ open: true, id, desc }); }}
+            />
+          )}
+          {activeTab === 'operations' && (
+            <OperationalLessonsTab
+              lessons={lessons}
+              isReadOnly={isReadOnly}
+              onSave={saveOperationalLesson}
             />
           )}
           {activeTab === 'credit' && (

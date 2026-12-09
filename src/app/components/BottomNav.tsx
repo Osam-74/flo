@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, BookOpen, CreditCard, Users, Plus } from 'lucide-react';
+import { LayoutDashboard, BookOpen, CreditCard, Users, Plus, ClipboardList } from 'lucide-react';
 import type { Tab, AppMode } from '../types';
 
 interface Props {
@@ -19,6 +19,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { id: 'dashboard', label: 'Home',   icon: <LayoutDashboard size={19} strokeWidth={2} /> },
   { id: 'ledger',    label: 'Ledger', icon: <BookOpen size={19} strokeWidth={2} /> },
+  { id: 'operations', label: 'Ops', icon: <ClipboardList size={19} strokeWidth={2} /> },
   { id: 'credit',    label: 'Credit', icon: <CreditCard size={19} strokeWidth={2} /> },
   { id: 'people',    label: 'Team',   icon: <Users size={19} strokeWidth={2} /> },
 ];
@@ -38,7 +39,7 @@ export function BottomNav({ activeTab, appMode, onTab, onAdd, fabActive, viewerI
   const effectiveActive: ActiveId = fabActive ? 'fab' : activeTab;
 
   const visibleItems = viewerId
-    ? NAV_ITEMS.filter(item => item.id === 'dashboard' || item.id === 'ledger')
+    ? NAV_ITEMS.filter(item => item.id === 'dashboard' || item.id === 'ledger' || item.id === 'operations')
     : NAV_ITEMS;
 
   return (

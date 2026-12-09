@@ -9,7 +9,7 @@ export type TxType =
   | 'owner-fund'
   | 'fund-return';
 
-export type Tab = 'dashboard' | 'ledger' | 'credit' | 'people' | 'report' | 'settings';
+export type Tab = 'dashboard' | 'ledger' | 'operations' | 'credit' | 'people' | 'report' | 'settings';
 export type AppMode = 'locked' | 'master' | 'view';
 
 export interface ColorDef {
@@ -81,4 +81,23 @@ export interface Transaction {
   // Feed inventory fields
   feedTons?: number;           // set when expense cat === 'Feed'
   feedBags?: number;           // set when expense cat === 'Feed'
+}
+
+export type LessonStatus = 'Open' | 'In progress' | 'Implemented' | 'Closed';
+
+export interface OperationalLesson {
+  id: string;
+  date: string;
+  area: string;
+  priority: 'Low' | 'Medium' | 'High';
+  description: string;
+  cause: string;
+  resolution: string;
+  preventable: 'Yes' | 'No' | 'Partly';
+  preventionAction: string;
+  owner: string;
+  targetDate: string;
+  status: LessonStatus;
+  createdAt: number;
+  updatedAt: number;
 }
