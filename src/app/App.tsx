@@ -17,7 +17,7 @@ import { DeleteModal, EditModal, PaymentModal, PickupModal, ClearModal, ToastCon
 import { FeedUsageModal } from './components/FeedUsageModal';
 import { PlanningTab } from './components/PlanningTab';
 
-import type { Transaction, Person, Tab, AppMode, TxType, ViewUser, OperationalLesson, VaccinationRecord, LookAheadTask } from './types';
+import type { Transaction, Person, Tab, AppMode, TxType, ViewUser, OperationalLesson, VaccinationRecord, LookAheadTask, WeeklyFarmReport } from './types';
 import { sha256, sanitizeTxs, stripUndefined } from './utils';
 
 /* ── Firebase config ───────────────────────────────── */
@@ -60,6 +60,7 @@ export default function App() {
   const [lessons, setLessons] = useState<OperationalLesson[]>([]);
   const [vaccinations, setVaccinations] = useState<VaccinationRecord[]>([]);
   const [lookAheadTasks, setLookAheadTasks] = useState<LookAheadTask[]>([]);
+  const [weeklyFarmReports, setWeeklyFarmReports] = useState<WeeklyFarmReport[]>([]);
 
   /* ── UI state ──────────────────────────────────── */
   const [activeTab,   setActiveTab]   = useState<Tab>('dashboard');
@@ -246,7 +247,8 @@ export default function App() {
     const remoteLessons = Array.isArray(r.operationalLessons) ? r.operationalLessons : [];
     const remoteVaccinations = Array.isArray(r.vaccinations) ? r.vaccinations : [];
     const remoteLookAheadTasks = Array.isArray(r.lookAheadTasks) ? r.lookAheadTasks : [];
-    setPeople(withBiz); setTxs(t); setCurrency(c); setLessons(remoteLessons); setVaccinations(remoteVaccinations); setLookAheadTasks(remoteLookAheadTasks);
+    const remoteWeeklyFarmReports = Array.isArray(r.weeklyFarmReports) ? r.weeklyFarmReports : [];
+    setPeople(withBiz); setTxs(t); setCurrency(c); setLessons(remoteLessons); setVaccinations(remoteVaccinations); setLookAheadTasks(remoteLookAheadTasks); setWeeklyFarmReports(remoteWeeklyFarmReports);
     setDbStatus('✅ Live sync active. Last update: ' + new Date().toLocaleTimeString());
 
     // Trigger feed usage prompt — once per biz+day per session
@@ -350,6 +352,13 @@ export default function App() {
     try { const [col, doc] = selectedBiz.fsDoc.split('/'); await fsRef.current.setDoc(fsRef.current.doc(dbRef.current, col, doc), { lookAheadTasks: next, lookAheadTasksUpdatedAt: Date.now() }, { merge: true }); showToast('Look-ahead task saved', 'success'); } catch (e:any) { showToast('Could not sync look-ahead task', 'error'); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lookAheadTasks, selectedBiz, isReadOnly]);
+
+  const saveWeeklyFarmReport = useCallback(async (item: WeeklyFarmReport) => {
+    if (!guardWrite() || !dbRef.current || !fsRef.current || !selectedBiz) return;
+    const next = [...weeklyFarmReports.filter(x => x.id !== item.id), item]; setWeeklyFarmReports(next);
+    try { const [col, doc] = selectedBiz.fsDoc.split('/'); await fsRef.current.setDoc(fsRef.current.doc(dbRef.current, col, doc), { weeklyFarmReports: next, weeklyFarmReportsUpdatedAt: Date.now() }, { merge: true }); showToast('Farmer report saved', 'success'); } catch (e:any) { showToast('Could not sync farmer report', 'error'); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weeklyFarmReports, selectedBiz, isReadOnly]);
 
   /* ── Unlock a business ───────────────────────────── */
   const unlockBiz = useCallback((biz: BizRecord, mode: 'master' | 'view', vId?: string, vName?: string) => {
@@ -971,7 +980,7 @@ export default function App() {
             />
           )}
           {activeTab === 'operations' && (
-            <PlanningTab lessons={lessons} onSaveLesson={saveOperationalLesson} vaccinations={vaccinations} onSaveVaccination={saveVaccination} tasks={lookAheadTasks} onSaveTask={saveLookAheadTask} isReadOnly={isReadOnly} />
+            <PlanningTab lessons={lessons} onSaveLesson={saveOperationalLesson} vaccinations={vaccinations} onSaveVaccination={saveVaccination} tasks={lookAheadTasks} onSaveTask={saveLookAheadTask} reports={weeklyFarmReports} onSaveReport={saveWeeklyFarmReport} isReadOnly={isReadOnly} />
           )}
           {activeTab === 'credit' && (
             <CreditTab

@@ -129,3 +129,12 @@ export interface LookAheadTask {
   createdAt: number;
   updatedAt: number;
 }
+
+export interface WeeklyFarmReport {
+  id: string;
+  farmer: string;
+  weekOf: string;
+  content: string;
+  createdAt: number;
+  updatedAt: number;
+}
