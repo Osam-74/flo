@@ -101,3 +101,31 @@ export interface OperationalLesson {
   createdAt: number;
   updatedAt: number;
 }
+
+export interface VaccinationRecord {
+  id: string;
+  flock: string;
+  vaccine: string;
+  dueDate: string;
+  administeredDate?: string;
+  provider: string;
+  dose: string;
+  nextDueDate?: string;
+  status: 'Scheduled' | 'Completed' | 'Overdue';
+  notes: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface LookAheadTask {
+  id: string;
+  date: string;
+  task: string;
+  category: 'Farm task' | 'Vaccination' | 'Operational follow-up';
+  owner: string;
+  priority: 'Low' | 'Medium' | 'High';
+  status: 'Planned' | 'Done';
+  notes: string;
+  createdAt: number;
+  updatedAt: number;
+}

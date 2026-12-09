@@ -15,9 +15,9 @@ import { ReportTab }      from './components/ReportTab';
 import { SettingsTab }    from './components/SettingsTab';
 import { DeleteModal, EditModal, PaymentModal, PickupModal, ClearModal, ToastContainer, showToast } from './components/Modals';
 import { FeedUsageModal } from './components/FeedUsageModal';
-import { OperationalLessonsTab } from './components/OperationalLessonsTab';
+import { PlanningTab } from './components/PlanningTab';
 
-import type { Transaction, Person, Tab, AppMode, TxType, ViewUser, OperationalLesson } from './types';
+import type { Transaction, Person, Tab, AppMode, TxType, ViewUser, OperationalLesson, VaccinationRecord, LookAheadTask } from './types';
 import { sha256, sanitizeTxs, stripUndefined } from './utils';
 
 /* ── Firebase config ───────────────────────────────── */
@@ -58,6 +58,8 @@ export default function App() {
   const [txs,      setTxs]      = useState<Transaction[]>([]);
   const [currency, setCurrency] = useState('GHS');
   const [lessons, setLessons] = useState<OperationalLesson[]>([]);
+  const [vaccinations, setVaccinations] = useState<VaccinationRecord[]>([]);
+  const [lookAheadTasks, setLookAheadTasks] = useState<LookAheadTask[]>([]);
 
   /* ── UI state ──────────────────────────────────── */
   const [activeTab,   setActiveTab]   = useState<Tab>('dashboard');
@@ -242,7 +244,9 @@ export default function App() {
     const t = sanitizeTxs(rawTxs);
     const c = r.currency ?? 'GHS';
     const remoteLessons = Array.isArray(r.operationalLessons) ? r.operationalLessons : [];
-    setPeople(withBiz); setTxs(t); setCurrency(c); setLessons(remoteLessons);
+    const remoteVaccinations = Array.isArray(r.vaccinations) ? r.vaccinations : [];
+    const remoteLookAheadTasks = Array.isArray(r.lookAheadTasks) ? r.lookAheadTasks : [];
+    setPeople(withBiz); setTxs(t); setCurrency(c); setLessons(remoteLessons); setVaccinations(remoteVaccinations); setLookAheadTasks(remoteLookAheadTasks);
     setDbStatus('✅ Live sync active. Last update: ' + new Date().toLocaleTimeString());
 
     // Trigger feed usage prompt — once per biz+day per session
@@ -275,7 +279,7 @@ export default function App() {
     const ref = fsRef.current.doc(dbRef.current, col, doc);
     bizUnsubRef.current = fsRef.current.onSnapshot(ref, (snap: any) => {
       if (!snap.exists()) {
-        setPeople([BIZ_ACCOUNT]); setTxs([]); setCurrency('GHS'); setLessons([]);
+        setPeople([BIZ_ACCOUNT]); setTxs([]); setCurrency('GHS'); setLessons([]); setVaccinations([]); setLookAheadTasks([]);
         setDbStatus('⚠️ No cloud data yet — add your first transaction!');
       } else {
         applyRemote(snap.data(), biz.id);
@@ -333,6 +337,20 @@ export default function App() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessons, selectedBiz, isReadOnly]);
 
+  const saveVaccination = useCallback(async (item: VaccinationRecord) => {
+    if (!guardWrite() || !dbRef.current || !fsRef.current || !selectedBiz) return;
+    const next = [...vaccinations.filter(x => x.id !== item.id), item]; setVaccinations(next);
+    try { const [col, doc] = selectedBiz.fsDoc.split('/'); await fsRef.current.setDoc(fsRef.current.doc(dbRef.current, col, doc), { vaccinations: next, vaccinationsUpdatedAt: Date.now() }, { merge: true }); showToast('Vaccination saved', 'success'); } catch (e:any) { showToast('Could not sync vaccination', 'error'); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vaccinations, selectedBiz, isReadOnly]);
+
+  const saveLookAheadTask = useCallback(async (item: LookAheadTask) => {
+    if (!guardWrite() || !dbRef.current || !fsRef.current || !selectedBiz) return;
+    const next = [...lookAheadTasks.filter(x => x.id !== item.id), item]; setLookAheadTasks(next);
+    try { const [col, doc] = selectedBiz.fsDoc.split('/'); await fsRef.current.setDoc(fsRef.current.doc(dbRef.current, col, doc), { lookAheadTasks: next, lookAheadTasksUpdatedAt: Date.now() }, { merge: true }); showToast('Look-ahead task saved', 'success'); } catch (e:any) { showToast('Could not sync look-ahead task', 'error'); }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lookAheadTasks, selectedBiz, isReadOnly]);
+
   /* ── Unlock a business ───────────────────────────── */
   const unlockBiz = useCallback((biz: BizRecord, mode: 'master' | 'view', vId?: string, vName?: string) => {
     setAppMode(mode);
@@ -357,7 +375,7 @@ export default function App() {
     setIsMasterAdmin(false);
     setViewerId(null); setViewerName(null);
     setSelectedBiz(null);
-    setPeople([]); setTxs([]); setCurrency('GHS'); setLessons([]);
+    setPeople([]); setTxs([]); setCurrency('GHS'); setLessons([]); setVaccinations([]); setLookAheadTasks([]);
     if (bizUnsubRef.current) bizUnsubRef.current();
   }, []);
 
@@ -953,11 +971,7 @@ export default function App() {
             />
           )}
           {activeTab === 'operations' && (
-            <OperationalLessonsTab
-              lessons={lessons}
-              isReadOnly={isReadOnly}
-              onSave={saveOperationalLesson}
-            />
+            <PlanningTab lessons={lessons} onSaveLesson={saveOperationalLesson} vaccinations={vaccinations} onSaveVaccination={saveVaccination} tasks={lookAheadTasks} onSaveTask={saveLookAheadTask} isReadOnly={isReadOnly} />
           )}
           {activeTab === 'credit' && (
             <CreditTab
