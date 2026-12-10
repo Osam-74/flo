@@ -55,6 +55,13 @@ export function Dashboard({
   onQuickAdd, lessons = [], onOpenOperations,
 }: Props) {
   const hidden = balanceHidden;
+  const today = new Date().toISOString().slice(0, 10);
+  const [balanceFrom, setBalanceFrom] = useState(today.slice(0, 7) + '-01');
+  const [balanceTo, setBalanceTo] = useState(today);
+  // The cards show a true closing balance as at the selected end date.
+  // The selected start date is used for the in/out activity shown within each card.
+  const periodTxs = txs.filter(t => (!balanceFrom || t.date >= balanceFrom) && (!balanceTo || t.date <= balanceTo));
+  const closingBalanceTxs = txs.filter(t => !balanceTo || t.date <= balanceTo);
   const [detailTx,  setDetailTx]  = useState<Transaction | null>(null);
   const [order,     setOrder]     = useState<number[]>([]);
   const [animating, setAnimating] = useState(false);
@@ -63,7 +70,7 @@ export function Dashboard({
   const stackTouchStart = useRef<{ x: number; y: number } | null>(null);
 
   let totalIn = 0, totalOut = 0, ownerIn = 0, ownerOut = 0;
-  for (const t of txs) {
+  for (const t of periodTxs) {
     if      (t.type === 'income')                          { totalIn  += t.amount; }
     else if (t.type === 'expense' || t.type === 'salary')  { totalOut += t.amount; }
     else if (t.type === 'owner-fund')  { totalIn  += t.amount; ownerIn  += t.amount; }
@@ -73,7 +80,7 @@ export function Dashboard({
   const netOwner = ownerIn - ownerOut;
 
   let bizBalance = 0;
-  for (const t of txs) {
+  for (const t of closingBalanceTxs) {
     if (t.type === 'transfer') {
       if (t.transferTo   === 'biz') bizBalance += t.amount;
       if (t.transferFrom === 'biz') bizBalance -= t.amount;
@@ -99,7 +106,7 @@ export function Dashboard({
 
   const totalCashAvailable = (() => {
     let sum = Math.max(0, bizBalance);
-    for (const p of members) { const { pBal } = pStats(p.id, txs); if (pBal > 0) sum += pBal; }
+    for (const p of members) { const { pBal } = pStats(p.id, closingBalanceTxs); if (pBal > 0) sum += pBal; }
     return sum;
   })();
 
@@ -157,7 +164,8 @@ export function Dashboard({
   const cards = isViewer ? [
     (() => {
       const person = people.find(p => p.id === viewerId);
-      const { pIn, pOut, pBal } = pStats(viewerId!, txs);
+      const { pIn, pOut } = pStats(viewerId!, periodTxs);
+      const { pBal } = pStats(viewerId!, closingBalanceTxs);
       return {
         label: person?.name || 'My Card',
         sub:   person?.role || 'Team member',
@@ -210,7 +218,7 @@ export function Dashboard({
     { label: 'Biz Saving', sub: 'Internal funds held', balance: bizBalance, pal: PALETTE[1], body: () => {
       // Compute biz-specific in/out
       let bizIn = 0, bizOut = 0;
-      for (const t of txs) {
+      for (const t of periodTxs) {
         if (t.type === 'transfer') {
           if (t.transferTo   === 'biz') bizIn  += t.amount;
           if (t.transferFrom === 'biz') bizOut += t.amount;
@@ -240,7 +248,8 @@ export function Dashboard({
       ) : null;
     }},
     ...members.map((p, i) => {
-      const { pIn, pOut, pBal } = pStats(p.id, txs);
+      const { pIn, pOut } = pStats(p.id, periodTxs);
+      const { pBal } = pStats(p.id, closingBalanceTxs);
       return {
         label: p.name,
         sub:   p.role || 'Team member',
@@ -440,6 +449,16 @@ export function Dashboard({
             </div>
           )}
         </div>
+      )}
+
+      {!isViewer && (
+        <section aria-label="Dashboard balance controls" style={{ margin: '4px 0 14px', padding: 12, background: '#F6F8FC', border: '1px solid #E4E8F2', borderRadius: 14 }}>
+          <div style={{ marginBottom: 10, fontSize: '0.62rem', color: '#465A91', fontWeight: 700 }}>Balances are shown as at the selected end date.</div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <label style={{ flex: 1, fontSize: '0.56rem', fontWeight: 800, color: '#667085', letterSpacing: '0.06em' }}>FROM<input aria-label="Balance period start" type="date" value={balanceFrom} max={balanceTo || undefined} onChange={e => setBalanceFrom(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 4, boxSizing: 'border-box', border: '1px solid #D9DEEA', borderRadius: 8, padding: '7px 6px', background: '#fff', color: '#1A1D2E', fontSize: '0.7rem' }} /></label>
+            <label style={{ flex: 1, fontSize: '0.56rem', fontWeight: 800, color: '#667085', letterSpacing: '0.06em' }}>TO<input aria-label="Balance period end" type="date" value={balanceTo} min={balanceFrom || undefined} onChange={e => setBalanceTo(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 4, boxSizing: 'border-box', border: '1px solid #D9DEEA', borderRadius: 8, padding: '7px 6px', background: '#fff', color: '#1A1D2E', fontSize: '0.7rem' }} /></label>
+          </div>
+        </section>
       )}
 
       {/* ══════════════════════════════════════════
