@@ -113,6 +113,7 @@ export interface VaccinationRecord {
   nextDueDate?: string;
   status: 'Scheduled' | 'Completed' | 'Overdue';
   notes: string;
+  checklist?: Partial<Record<'requirementConfirmed' | 'supplierConfirmed' | 'reserved' | 'onSite', string>>;
   createdAt: number;
   updatedAt: number;
 }
