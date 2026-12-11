@@ -58,6 +58,15 @@ export function Dashboard({
   // Local calendar date (not UTC), so entries made today are never cut off just after midnight.
   const _d = new Date();
   const today = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, '0')}-${String(_d.getDate()).padStart(2, '0')}`;
+  // Reject impossible calendar dates (e.g. 31 November) and clamp to the real last day of that month.
+  const realDate = (v: string) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (!m) return '';
+    const y = +m[1], mo = +m[2], d = +m[3];
+    if (mo < 1 || mo > 12) return '';
+    const last = new Date(y, mo, 0).getDate();
+    return `${m[1]}-${m[2]}-${String(Math.min(Math.max(d, 1), last)).padStart(2, '0')}`;
+  };
   const [balanceFrom, setBalanceFrom] = useState(today.slice(0, 7) + '-01');
   // Empty end date = "up to now, including anything dated ahead", so the cards always agree
   // with the ledger unless a past end date is chosen on purpose.
@@ -459,8 +468,8 @@ export function Dashboard({
         <section aria-label="Dashboard balance controls" style={{ margin: '4px 0 14px', padding: 12, background: '#F6F8FC', border: '1px solid #E4E8F2', borderRadius: 14 }}>
           <div style={{ marginBottom: 10, fontSize: '0.62rem', color: '#465A91', fontWeight: 700 }}>Balances include everything recorded up to the end date. Leave it blank for the latest balance.</div>
           <div style={{ display: 'flex', gap: 8 }}>
-            <label style={{ flex: 1, fontSize: '0.56rem', fontWeight: 800, color: '#667085', letterSpacing: '0.06em' }}>FROM<input aria-label="Balance period start" type="date" value={balanceFrom} max={balanceTo || undefined} onChange={e => setBalanceFrom(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 4, boxSizing: 'border-box', border: '1px solid #D9DEEA', borderRadius: 8, padding: '7px 6px', background: '#fff', color: '#1A1D2E', fontSize: '0.7rem' }} /></label>
-            <label style={{ flex: 1, fontSize: '0.56rem', fontWeight: 800, color: '#667085', letterSpacing: '0.06em' }}>TO<input aria-label="Balance period end" type="date" value={balanceTo} min={balanceFrom || undefined} onChange={e => setBalanceTo(e.target.value)} style={{ display: 'block', width: '100%', marginTop: 4, boxSizing: 'border-box', border: '1px solid #D9DEEA', borderRadius: 8, padding: '7px 6px', background: '#fff', color: '#1A1D2E', fontSize: '0.7rem' }} /></label>
+            <label style={{ flex: 1, fontSize: '0.56rem', fontWeight: 800, color: '#667085', letterSpacing: '0.06em' }}>FROM<input aria-label="Balance period start" type="date" value={balanceFrom} max={balanceTo || undefined} onChange={e => setBalanceFrom(realDate(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 4, boxSizing: 'border-box', border: '1px solid #D9DEEA', borderRadius: 8, padding: '7px 6px', background: '#fff', color: '#1A1D2E', fontSize: '0.7rem' }} /></label>
+            <label style={{ flex: 1, fontSize: '0.56rem', fontWeight: 800, color: '#667085', letterSpacing: '0.06em' }}>TO<input aria-label="Balance period end" type="date" value={balanceTo} min={balanceFrom || undefined} onChange={e => setBalanceTo(realDate(e.target.value))} style={{ display: 'block', width: '100%', marginTop: 4, boxSizing: 'border-box', border: '1px solid #D9DEEA', borderRadius: 8, padding: '7px 6px', background: '#fff', color: '#1A1D2E', fontSize: '0.7rem' }} /></label>
           </div>
         </section>
       )}
